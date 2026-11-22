@@ -36,9 +36,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.hardware.input.InputManager;
+import android.view.InputDevice;
 //
 // メイン入力メソッドサービスモジュールクラス
-public class Zxcvbnm extends InputMethodService implements View.OnClickListener,View.OnLongClickListener,View.OnTouchListener {
+public class Zxcvbnm extends InputMethodService implements View.OnClickListener,View.OnLongClickListener,View.OnTouchListener,InputManager.InputDeviceListener {
 //
 // 入力モード定数定義
     public static final int MODE_JAPANESE=0;
@@ -103,6 +107,10 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // サービス作成時の初期化処理
     @Override public void onCreate() {
         super.onCreate();
+        InputManager im=(InputManager)getSystemService(Context.INPUT_SERVICE);
+        if(im!=null){
+            im.registerInputDeviceListener(this,popupHandler);
+        }
 // Mozc JNIライブラリの初期化処理
         try{
             String dataFilePath=prepareMozcDataFile();
@@ -159,6 +167,10 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // サービス破棄時の処理
     @Override public void onDestroy() {
         super.onDestroy();
+        InputManager im=(InputManager)getSystemService(Context.INPUT_SERVICE);
+        if(im!=null){
+            im.unregisterInputDeviceListener(this);
+        }
         if(mozcSessionId!=0){
             try{
                 ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
@@ -408,6 +420,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         setupKeyListeners(keyboardView);
         updateKeyboardLayout();
         updateKeyboardKeys();
+        updateHardwareKeyboardVisibility();
         return keyboardView;
     }
 //
@@ -480,6 +493,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         dismissCandidateWindow();
         updateKeyboardLayout();
         updateKeyboardKeys();
+        updateHardwareKeyboardVisibility();
     }
 //
 // 画面設定変更時の処理
@@ -487,6 +501,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         super.onConfigurationChanged(newConfig);
         updateKeyboardLayout();
         updateKeyboardKeys();
+        updateHardwareKeyboardVisibility();
         updateCandidateWindowPosition();
     }
 //
@@ -531,6 +546,69 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             }
         }
         updateCandidateWindowPosition();
+    }
+//
+// 外付けハードウェアキーボード接続判定処理
+    private boolean isHardwareKeyboardConnected() {
+        Configuration config=getResources().getConfiguration();
+        if(config.keyboard!=Configuration.KEYBOARD_NOKEYS&&
+            config.hardKeyboardHidden==Configuration.HARDKEYBOARDHIDDEN_NO){
+            return true;
+        }
+        InputManager im=(InputManager)getSystemService(Context.INPUT_SERVICE);
+        if(im!=null){
+            int[] deviceIds=InputDevice.getDeviceIds();
+            for(int id:deviceIds){
+                InputDevice device=im.getInputDevice(id);
+                if(device!=null&&!device.isVirtual()&&device.isExternal()){
+                    int sources=device.getSources();
+                    if((sources&InputDevice.SOURCE_KEYBOARD)==InputDevice.SOURCE_KEYBOARD&&
+                        device.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC){
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+//
+// 外付けキーボード接続状態に応じた画面キーボード表示切替処理
+    private void updateHardwareKeyboardVisibility() {
+        if(keyboardView==null){
+            return;
+        }
+        boolean isConnected=isHardwareKeyboardConnected();
+        int visibility=isConnected?View.GONE:View.VISIBLE;
+        View phoneView=keyboardView.findViewById(R.id.keyboard_phone);
+        if(phoneView!=null){
+            View keys=phoneView.findViewById(R.id.keys);
+            if(keys!=null){
+                keys.setVisibility(visibility);
+            }
+        }
+        View tabletView=keyboardView.findViewById(R.id.keyboard_tablet);
+        if(tabletView!=null){
+            View keys=tabletView.findViewById(R.id.keys);
+            if(keys!=null){
+                keys.setVisibility(visibility);
+            }
+        }
+        updateCandidateWindowPosition();
+    }
+//
+// 入力デバイス追加時のイベント処理
+    @Override public void onInputDeviceAdded(int deviceId) {
+        updateHardwareKeyboardVisibility();
+    }
+//
+// 入力デバイス削除時のイベント処理
+    @Override public void onInputDeviceRemoved(int deviceId) {
+        updateHardwareKeyboardVisibility();
+    }
+//
+// 入力デバイス変更時のイベント処理
+    @Override public void onInputDeviceChanged(int deviceId) {
+        updateHardwareKeyboardVisibility();
     }
 //
 // 現在表示中のアクティブなキーボードレイアウトビュー取得処理
