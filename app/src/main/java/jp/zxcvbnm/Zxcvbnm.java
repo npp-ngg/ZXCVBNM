@@ -435,16 +435,22 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             candidatePopupView.animate().cancel();
             candidatePopupView.setAlpha(1.0f);
         }
+        int displayWidth=getResources().getDisplayMetrics().widthPixels;
+        int maxKeyboardWidth=C.Preferences.maxKeyboardWidth;
+        int sideGap=0;
+        if(displayWidth>maxKeyboardWidth){
+            sideGap=(displayWidth-maxKeyboardWidth)/2;
+        }
+        if(keyboardView!=null){
+            keyboardView.setPadding(sideGap,0,sideGap,0);
+        }
         Dialog dialog=getWindow();
         if(dialog!=null&&dialog.getWindow()!=null){
             Window window=dialog.getWindow();
             WindowManager.LayoutParams lp=window.getAttributes();
             if(lp!=null){
-                int displayWidth=getResources().getDisplayMetrics().widthPixels;
-                int targetWidth=(displayWidth>C.Preferences.maxPhoneWidth)?
-                    Math.min(displayWidth,C.Preferences.maxKeyboardWidth):displayWidth;
                 lp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
-                lp.width=targetWidth;
+                lp.width=displayWidth;
                 lp.height=ViewGroup.LayoutParams.WRAP_CONTENT;
                 lp.x=0;
                 lp.y=0;
@@ -516,32 +522,27 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             return;
         }
         int displayWidth=getResources().getDisplayMetrics().widthPixels;
-        int targetWidth;
+        int maxKeyboardWidth=C.Preferences.maxKeyboardWidth;
+        int sideGap=0;
+        if(displayWidth>maxKeyboardWidth){
+            sideGap=(displayWidth-maxKeyboardWidth)/2;
+        }
         if(displayWidth>C.Preferences.maxPhoneWidth){
             phoneView.setVisibility(View.GONE);
             tabletView.setVisibility(View.VISIBLE);
-            targetWidth=Math.min(displayWidth,C.Preferences.maxKeyboardWidth);
-            ViewGroup.LayoutParams lp=tabletView.getLayoutParams();
-            if(lp!=null){
-                lp.width=targetWidth;
-                tabletView.setLayoutParams(lp);
-            }
         }else{
             phoneView.setVisibility(View.VISIBLE);
             tabletView.setVisibility(View.GONE);
-            targetWidth=displayWidth;
-            ViewGroup.LayoutParams lp=phoneView.getLayoutParams();
-            if(lp!=null){
-                lp.width=targetWidth;
-                phoneView.setLayoutParams(lp);
-            }
+        }
+        if(!isFloating){
+            keyboardView.setPadding(sideGap,0,sideGap,0);
         }
         Dialog dialog=getWindow();
         if(dialog!=null&&dialog.getWindow()!=null){
             Window window=dialog.getWindow();
             WindowManager.LayoutParams wlp=window.getAttributes();
             if(wlp!=null){
-                wlp.width=targetWidth;
+                wlp.width=displayWidth;
                 window.setAttributes(wlp);
             }
         }
@@ -722,11 +723,10 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             if(anchorView==null){
                 anchorView=parentView;
             }
+            View activeView=findActiveKeyboardView();
+            int popupWidth=activeView!=null&&activeView.getWidth()>0?
+                activeView.getWidth():parentView.getWidth();
             int candidateHeight=getResources().getDimensionPixelSize(R.dimen.candidate_height);
-            int popupWidth=parentView.getWidth();
-            if(popupWidth<=0){
-                popupWidth=getResources().getDisplayMetrics().widthPixels;
-            }
             int[] location=new int[2];
             anchorView.getLocationInWindow(location);
             int x=location[0];
@@ -755,10 +755,10 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         if(anchorView==null){
             anchorView=parentView;
         }
-        int candidateHeight=getResources().getDimensionPixelSize(R.dimen.candidate_height);        int popupWidth=parentView.getWidth();
-        if(popupWidth<=0){
-            popupWidth=getResources().getDisplayMetrics().widthPixels;
-        }
+        int candidateHeight=getResources().getDimensionPixelSize(R.dimen.candidate_height);
+        View activeView=findActiveKeyboardView();
+        int popupWidth=activeView!=null&&activeView.getWidth()>0?
+            activeView.getWidth():parentView.getWidth();
         if(candidatePopup==null){
             candidatePopupView=getLayoutInflater().inflate(R.layout.candidate_popup_view,null);
             candidateTextView=candidatePopupView.findViewById(R.id.candidate_text);
@@ -1576,6 +1576,9 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                             moveLp.height=ViewGroup.LayoutParams.WRAP_CONTENT;
                             moveLp.x=(int)(dragInitialWindowX+dX);
                             moveLp.y=(int)(dragInitialWindowY+dY);
+                            if(keyboardView!=null){
+                                keyboardView.setPadding(0,0,0,0);
+                            }
                             window.setAttributes(moveLp);
                             updateCandidateWindowPosition();
                         }
