@@ -520,11 +520,38 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         return false;
     }
 //
+// 変換中文字クリア処理
+    private void clearComposition() {
+        isComposing=false;
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null){
+            ic.setComposingText("",0);
+            ic.finishComposingText();
+        }
+        dismissCandidateWindow();
+        if(mozcSessionId!=0){
+            ProtoCommands.SessionCommand sessionCommand=ProtoCommands.SessionCommand.newBuilder()
+                .setType(ProtoCommands.SessionCommand.CommandType.REVERT)
+                .build();
+            ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
+                .setId(mozcSessionId)
+                .setType(ProtoCommands.Input.CommandType.SEND_COMMAND)
+                .setCommand(sessionCommand)
+                .build();
+            sendMozcCommandAsync(input);
+        }
+    }
+//
 // 入力開始時の処理
+    @Override public void onStartInput(EditorInfo attribute,boolean restarting) {
+        super.onStartInput(attribute,restarting);
+        clearComposition();
+    }
+//
+// 入力ビュー開始時の処理
     @Override public void onStartInputView(EditorInfo info,boolean restarting) {
         super.onStartInputView(info,restarting);
-        isComposing=false;
-        dismissCandidateWindow();
+        clearComposition();
         if(isNumberOrPasswordType(info)){
             currentMode=MODE_MUHENKAN;
         }else{
@@ -712,13 +739,18 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         }
     }
 //
-// 入力終了時の処理
+// 入力ビュー終了時の処理
     @Override public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
         stopKeyRepeat();
         dismissKeyPreview();
-        isComposing=false;
-        dismissCandidateWindow();
+        clearComposition();
+    }
+//
+// 入力終了時の処理
+    @Override public void onFinishInput() {
+        super.onFinishInput();
+        clearComposition();
     }
 //
 // 候補表示用アンカービュー取得処理
