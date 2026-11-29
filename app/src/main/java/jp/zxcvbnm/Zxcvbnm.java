@@ -9,6 +9,7 @@ import android.util.Log;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.UnderlineSpan;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -48,6 +49,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
     public static final int MODE_JAPANESE=0;
     public static final int MODE_ALPHABET=1;
     public static final int MODE_JP109=2;
+    public static final int MODE_MUHENKAN=3;
 //
 // 現在の入力モード保持用フィールド
     private int currentMode=MODE_JAPANESE;
@@ -492,11 +494,42 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         return null;
     }
 //
+// 入力領域が英数字限定属性かどうかの判定処理
+    private boolean isNumberOrPasswordType(EditorInfo info) {
+        if(info==null){
+            return false;
+        }
+        int inputType=info.inputType;
+        int inputClass=inputType&EditorInfo.TYPE_MASK_CLASS;
+        if(inputClass==EditorInfo.TYPE_CLASS_NUMBER||
+            inputClass==EditorInfo.TYPE_CLASS_PHONE||
+            inputClass==EditorInfo.TYPE_CLASS_DATETIME){
+            return true;
+        }
+        if(inputClass==EditorInfo.TYPE_CLASS_TEXT){
+            int variation=inputType&EditorInfo.TYPE_MASK_VARIATION;
+            if(variation==EditorInfo.TYPE_TEXT_VARIATION_PASSWORD||
+                variation==EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||
+                variation==EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD||
+                variation==EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS||
+                variation==EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS||
+                variation==EditorInfo.TYPE_TEXT_VARIATION_URI){
+                return true;
+            }
+        }
+        return false;
+    }
+//
 // 入力開始時の処理
     @Override public void onStartInputView(EditorInfo info,boolean restarting) {
         super.onStartInputView(info,restarting);
         isComposing=false;
         dismissCandidateWindow();
+        if(isNumberOrPasswordType(info)){
+            currentMode=MODE_MUHENKAN;
+        }else{
+            currentMode=MODE_JAPANESE;
+        }
         updateKeyboardLayout();
         updateKeyboardKeys();
         updateHardwareKeyboardVisibility();
@@ -873,6 +906,11 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 //
 // モードおよびシフト状態に応じたキーラベル取得処理
     private CharSequence getKeyLabel(KeyboardKey key,boolean shifted) {
+        if(key!=null&&isModeSwitchKey(key)&&currentMode==MODE_MUHENKAN){
+            SpannableString ss=new SpannableString("aA");
+            ss.setSpan(new UnderlineSpan(),0,ss.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            return ss;
+        }
         CharSequence label=null;
         if(shifted){
             switch(currentMode){
@@ -880,6 +918,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                     label=key.getBtnLabelJS();
                     break;
                 case MODE_ALPHABET:
+                case MODE_MUHENKAN:
                     label=key.getBtnLabelAS();
                     break;
                 case MODE_JP109:
@@ -895,6 +934,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                     }
                     break;
                 case MODE_ALPHABET:
+                case MODE_MUHENKAN:
                     label=key.getBtnLabelA();
                     break;
                 case MODE_JP109:
@@ -949,6 +989,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 code=shifted?key.getBtnCodeJS():key.getBtnCodeJ();
                 break;
             case MODE_ALPHABET:
+            case MODE_MUHENKAN:
                 code=shifted?key.getBtnCodeAS():key.getBtnCodeA();
                 break;
             case MODE_JP109:
@@ -1094,11 +1135,16 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // TABキー送信処理
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB);
                 break;
+            case C.Key.KEY_MUHENKAN:
+// 無変換モード切替処理
+                currentMode=MODE_MUHENKAN;
+                updateKeyboardKeys();
+                break;
             default:
 // 通常文字キー処理
                 if(code>0){
                     String inputStr=String.valueOf((char)code);
-                    if(mozcSessionId!=0){
+                    if(currentMode!=MODE_MUHENKAN&&mozcSessionId!=0){
                         ProtoCommands.KeyEvent keyEvent=ProtoCommands.KeyEvent.newBuilder()
                             .setKeyString(inputStr)
                             .build();
@@ -1327,12 +1373,12 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         if(unicodeChar!=0&&!Character.isISOControl(unicodeChar)){
             char ch=(char)unicodeChar;
             String inputStr;
-            if(currentMode!=MODE_ALPHABET){
+            if(currentMode!=MODE_ALPHABET&&currentMode!=MODE_MUHENKAN){
                 inputStr=convertUsKeyToKana(ch);
             }else{
                 inputStr=String.valueOf(ch);
             }
-            if(mozcSessionId!=0){
+            if(currentMode!=MODE_MUHENKAN&&mozcSessionId!=0){
                 ProtoCommands.KeyEvent keyEvent=ProtoCommands.KeyEvent.newBuilder()
                     .setKeyString(inputStr)
                     .build();
