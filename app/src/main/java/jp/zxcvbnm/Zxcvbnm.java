@@ -1766,6 +1766,20 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    if(isFloating){
+                        View activeView=findActiveKeyboardView();
+                        if(activeView!=null){
+                            int[] upLoc=new int[2];
+                            activeView.getLocationOnScreen(upLoc);
+                            int currentBottom=upLoc[1]+activeView.getHeight();
+                            int screenHeight=getResources().getDisplayMetrics().heightPixels;
+                            float density=getResources().getDisplayMetrics().density;
+                            int snapMargin=(int)(30*density);
+                            if(currentBottom>=screenHeight-snapMargin){
+                                resetFloatingState();
+                            }
+                        }
+                    }
                     restoreAlphaWithAnimation();
                     return true;
             }
