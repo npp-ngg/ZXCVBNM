@@ -25,7 +25,9 @@ import android.widget.FrameLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import com.google.android.apps.inputmethod.libs.mozc.session.MozcJNI;
+import org.mozc.android.inputmethod.japanese.ApplicationCompatibility;
 import org.mozc.android.inputmethod.japanese.MozcLog;
+import org.mozc.android.inputmethod.japanese.model.SelectionTracker;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCandidateWindow;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoConfig;
@@ -82,6 +84,13 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
     private long mozcSessionId=0;
     private final ExecutorService mozcExecutor=Executors.newSingleThreadExecutor();
     private boolean isComposing=false;
+    private int lastPreeditCursor=-1;
+    private String lastPreeditStr=null;
+    private List<String> lastCandidatesList=null;
+    private int lastFocusedIndex=-1;
+//
+// セレショントラッカー保持用フィールド
+    private final SelectionTracker selectionTracker=new SelectionTracker();
 //
 // ポップアッププレビュー保持用フィールド
     private PopupWindow keyPreviewPopup;
@@ -238,6 +247,12 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                         .setInput(input)
                         .build();
                     byte[] outBytes=MozcJNI.evalCommand(cmd.toByteArray());
+                    boolean isResetContext=input!=null&&input.hasCommand()&&
+                        input.getCommand().hasType()&&
+                        input.getCommand().getType()==ProtoCommands.SessionCommand.CommandType.RESET_CONTEXT;
+                    if(isResetContext){
+                        return;
+                    }
                     if(outBytes!=null){
                         final ProtoCommands.Command response=ProtoCommands.Command.parseFrom(outBytes);
                         popupHandler.post(new Runnable() {
@@ -259,17 +274,20 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             return;
         }
         InputConnection ic=getCurrentInputConnection();
+        ProtoCommands.DeletionRange deletionRange=output.hasDeletionRange()?output.getDeletionRange():null;
+        String resultText=(output.hasResult()&&output.getResult().hasValue())?output.getResult().getValue():null;
+        ProtoCommands.Preedit preedit=(output.hasPreedit()&&output.getPreedit().getSegmentCount()>0)?output.getPreedit():null;
+        selectionTracker.onRender(deletionRange,resultText,preedit);
+        int preeditStart=selectionTracker.getPreeditStartPosition();
 // 確定テキストの反映
-        if(output.hasResult()&&output.getResult().hasValue()){
-            String resultText=output.getResult().getValue();
-            if(ic!=null&&resultText!=null&&!resultText.isEmpty()){
+        if(resultText!=null&&!resultText.isEmpty()){
+            if(ic!=null){
                 ic.commitText(resultText,1);
             }
         }
 // 未確定テキスト (preedit) の反映
         boolean hasPreedit=false;
-        if(output.hasPreedit()&&output.getPreedit().getSegmentCount()>0){
-            ProtoCommands.Preedit preedit=output.getPreedit();
+        if(preedit!=null){
             StringBuilder sb=new StringBuilder();
             int preeditLen=0;
             for(int i=0;i<preedit.getSegmentCount();i++){
@@ -293,22 +311,26 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                         if(cursorInPreedit>preeditLen){
                             cursorInPreedit=preeditLen;
                         }
-                        int curPos=-1;
-                        ExtractedText et=ic.getExtractedText(new ExtractedTextRequest(),0);
-                        if(et!=null){
-                            curPos=et.selectionEnd;
-                        }
-                        if(curPos<0){
-                            CharSequence textBefore=ic.getTextBeforeCursor(100000,0);
-                            if(textBefore!=null){
-                                curPos=textBefore.length();
+                        int targetPos=-1;
+                        if(preeditStart>=0){
+                            targetPos=preeditStart+cursorInPreedit;
+                        }else{
+                            int curPos=-1;
+                            ExtractedText et=ic.getExtractedText(new ExtractedTextRequest(),0);
+                            if(et!=null){
+                                curPos=et.selectionEnd;
+                            }
+                            if(curPos<0){
+                                CharSequence textBefore=ic.getTextBeforeCursor(100000,0);
+                                if(textBefore!=null){
+                                    curPos=textBefore.length();
+                                }
+                            }
+                            if(curPos>=0){
+                                targetPos=curPos-preeditLen+cursorInPreedit;
                             }
                         }
-                        if(curPos>=0){
-                            int targetPos=curPos-preeditLen+cursorInPreedit;
-                            if(targetPos<0){
-                                targetPos=0;
-                            }
+                        if(targetPos>=0){
                             ic.setSelection(targetPos,targetPos);
                         }
                     }
@@ -337,8 +359,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 }
             }
         }
-        if(focusedIndex<0&&!candidatesList.isEmpty()&&output.hasPreedit()){
-            ProtoCommands.Preedit preedit=output.getPreedit();
+        if(focusedIndex<0&&!candidatesList.isEmpty()&&preedit!=null){
             if(preedit.getSegmentCount()>0){
                 String focusedSegText=null;
                 for(int i=0;i<preedit.getSegmentCount();i++){
@@ -522,16 +543,49 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 //
 // 変換中文字クリア処理
     private void clearComposition() {
-        isComposing=false;
-        InputConnection ic=getCurrentInputConnection();
-        if(ic!=null){
-            ic.setComposingText("",0);
-            ic.finishComposingText();
+        if(isComposing){
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null){
+                ic.setComposingText("",0);
+                ic.finishComposingText();
+            }
+            dismissCandidateWindow();
         }
-        dismissCandidateWindow();
+        isComposing=false;
+        lastPreeditCursor=-1;
+        lastPreeditStr=null;
+        lastCandidatesList=null;
+        lastFocusedIndex=-1;
         if(mozcSessionId!=0){
             ProtoCommands.SessionCommand sessionCommand=ProtoCommands.SessionCommand.newBuilder()
-                .setType(ProtoCommands.SessionCommand.CommandType.REVERT)
+                .setType(ProtoCommands.SessionCommand.CommandType.RESET_CONTEXT)
+                .build();
+            ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
+                .setId(mozcSessionId)
+                .setType(ProtoCommands.Input.CommandType.SEND_COMMAND)
+                .setCommand(sessionCommand)
+                .build();
+            sendMozcCommandAsync(input);
+        }
+    }
+//
+// 変換中文字確定処理
+    private void commitComposition() {
+        if(isComposing){
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null){
+                ic.finishComposingText();
+            }
+            dismissCandidateWindow();
+        }
+        isComposing=false;
+        lastPreeditCursor=-1;
+        lastPreeditStr=null;
+        lastCandidatesList=null;
+        lastFocusedIndex=-1;
+        if(mozcSessionId!=0){
+            ProtoCommands.SessionCommand sessionCommand=ProtoCommands.SessionCommand.newBuilder()
+                .setType(ProtoCommands.SessionCommand.CommandType.RESET_CONTEXT)
                 .build();
             ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
                 .setId(mozcSessionId)
@@ -545,13 +599,19 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 入力開始時の処理
     @Override public void onStartInput(EditorInfo attribute,boolean restarting) {
         super.onStartInput(attribute,restarting);
-        clearComposition();
+        int initialSelStart=attribute!=null?attribute.initialSelStart:-1;
+        int initialSelEnd=attribute!=null?attribute.initialSelEnd:-1;
+        boolean isWebEditText=false;
+        if(attribute!=null){
+            ApplicationCompatibility appCompat=ApplicationCompatibility.getInstance(attribute);
+            isWebEditText=appCompat!=null&&appCompat.isPretendingWebEditText();
+        }
+        selectionTracker.onStartInput(initialSelStart,initialSelEnd,isWebEditText);
     }
 //
 // 入力ビュー開始時の処理
     @Override public void onStartInputView(EditorInfo info,boolean restarting) {
         super.onStartInputView(info,restarting);
-        clearComposition();
         if(isNumberOrPasswordType(info)){
             currentMode=MODE_MUHENKAN;
         }else{
@@ -565,10 +625,17 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 画面設定変更時の処理
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        selectionTracker.onConfigurationChanged();
         updateKeyboardLayout();
         updateKeyboardKeys();
         updateHardwareKeyboardVisibility();
         updateCandidateWindowPosition();
+    }
+//
+// ウィンドウ非表示時の処理
+    @Override public void onWindowHidden() {
+        super.onWindowHidden();
+        selectionTracker.onWindowHidden();
     }
 //
 // ディスプレイ幅に応じたキーボードレイアウト切り替え処理
@@ -745,12 +812,47 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         stopKeyRepeat();
         dismissKeyPreview();
         clearComposition();
+        selectionTracker.onFinishInput();
     }
 //
-// 入力終了時の処理
-    @Override public void onFinishInput() {
-        super.onFinishInput();
-        clearComposition();
+// 選択・カーソル位置変更時の処理
+    @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,
+        int newSelStart,int newSelEnd,
+        int candidatesStart,int candidatesEnd) {
+        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
+        EditorInfo attribute=getCurrentInputEditorInfo();
+        ApplicationCompatibility appCompat=ApplicationCompatibility.getInstance(attribute);
+        boolean isIgnoringMoveToTail=appCompat!=null&&appCompat.isIgnoringMoveToTail();
+        int moveCursorPosition=selectionTracker.onUpdateSelection(
+            oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd,isIgnoringMoveToTail);
+        if(moveCursorPosition==SelectionTracker.RESET_CONTEXT){
+            if(isComposing){
+                commitComposition();
+            }else if(mozcSessionId!=0){
+                ProtoCommands.SessionCommand sessionCommand=ProtoCommands.SessionCommand.newBuilder()
+                    .setType(ProtoCommands.SessionCommand.CommandType.RESET_CONTEXT)
+                    .build();
+                ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
+                    .setId(mozcSessionId)
+                    .setType(ProtoCommands.Input.CommandType.SEND_COMMAND)
+                    .setCommand(sessionCommand)
+                    .build();
+                sendMozcCommandAsync(input);
+            }
+        }else if(moveCursorPosition>=0){
+            if(isComposing&&mozcSessionId!=0){
+                ProtoCommands.SessionCommand sessionCommand=ProtoCommands.SessionCommand.newBuilder()
+                    .setType(ProtoCommands.SessionCommand.CommandType.MOVE_CURSOR)
+                    .setCursorPosition(moveCursorPosition)
+                    .build();
+                ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
+                    .setId(mozcSessionId)
+                    .setType(ProtoCommands.Input.CommandType.SEND_COMMAND)
+                    .setCommand(sessionCommand)
+                    .build();
+                sendMozcCommandAsync(input);
+            }
+        }
     }
 //
 // 候補表示用アンカービュー取得処理
