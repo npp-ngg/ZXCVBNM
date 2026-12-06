@@ -12,11 +12,13 @@ import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import androidx.appcompat.widget.AppCompatTextView;
+import android.annotation.SuppressLint;
+import android.widget.TextView;
 import java.util.List;
 //
 // 変換候補表示用テキストビュークラス
-public class CandidateTextView extends AppCompatTextView {
+@SuppressLint("AppCompatCustomView")
+public class CandidateTextView extends TextView {
 //
 // 候補タップイベント用インターフェース
     public interface OnCandidateClickListener {

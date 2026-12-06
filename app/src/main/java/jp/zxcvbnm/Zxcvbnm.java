@@ -669,7 +669,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             Window window=dialog.getWindow();
             WindowManager.LayoutParams wlp=window.getAttributes();
             if(wlp!=null){
-                wlp.width=displayWidth;
+                wlp.width=isFloating?Math.min(displayWidth,maxKeyboardWidth):displayWidth;
                 window.setAttributes(wlp);
             }
         }
@@ -809,6 +809,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 入力ビュー終了時の処理
     @Override public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+//        resetFloatingState();
         stopKeyRepeat();
         dismissKeyPreview();
         clearComposition();

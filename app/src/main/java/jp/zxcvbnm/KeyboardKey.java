@@ -6,10 +6,12 @@ import android.content.res.TypedArray;
 import android.util.AttributeSet;
 import android.util.Log;
 
-import androidx.appcompat.widget.AppCompatButton;
+import android.annotation.SuppressLint;
+import android.widget.Button;
 //
 // キーボードキーのカスタムビュークラス
-public class KeyboardKey extends AppCompatButton {
+@SuppressLint("AppCompatCustomView")
+public class KeyboardKey extends Button {
 //
 // ラベル保持用のフィールド定義
     private static final String NULL_STRING=new String("");
