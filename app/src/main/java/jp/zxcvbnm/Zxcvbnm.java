@@ -31,6 +31,9 @@ import org.mozc.android.inputmethod.japanese.model.SelectionTracker;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCandidateWindow;
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoConfig;
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoUserDictionaryStorage;
+import androidx.preference.PreferenceManager;
+import android.content.SharedPreferences;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -217,6 +220,8 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                         .setInput(configInput)
                         .build();
                     MozcJNI.evalCommand(configCmd.toByteArray());
+// ユーザ辞書の反映処理
+                    importUserDictionaryFromPreferences();
 // セッション生成処理
                     ProtoCommands.Input input=ProtoCommands.Input.newBuilder()
                         .setType(ProtoCommands.Input.CommandType.CREATE_SESSION)
@@ -236,6 +241,43 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 }
             }
         });
+    }
+//
+// プレファレンスからユーザ辞書を読み込んでMozcに追加する処理
+    private void importUserDictionaryFromPreferences() {
+        try{
+            SharedPreferences prefs=PreferenceManager.getDefaultSharedPreferences(this);
+            StringBuilder sb=new StringBuilder();
+            for(int i=0;i<C.Preferences.USER_DICTIONARY_COUNT;i++){
+                String yomi=prefs.getString(C.Preferences.KEY_USER_DICTIONARY_YOMI_PREFIX+i,"");
+                String word=prefs.getString(C.Preferences.KEY_USER_DICTIONARY_WORD_PREFIX+i,"");
+                if(yomi!=null&&!yomi.trim().isEmpty()&&word!=null&&!word.trim().isEmpty()){
+                    sb.append(yomi.trim())
+                        .append("\t")
+                        .append(word.trim())
+                        .append("\t")
+                        .append(C.Preferences.POS_NOUN)
+                        .append("\n");
+                }
+            }
+            if(sb.length()>0){
+                ProtoUserDictionaryStorage.UserDictionaryImportData importData=
+                    ProtoUserDictionaryStorage.UserDictionaryImportData.newBuilder()
+                        .setDictionaryName(C.Mozc.userDictionaryName)
+                        .setData(sb.toString())
+                        .build();
+                ProtoCommands.Input importInput=ProtoCommands.Input.newBuilder()
+                    .setType(ProtoCommands.Input.CommandType.IMPORT_USER_DICTIONARY)
+                    .setUserDictionaryImportData(importData)
+                    .build();
+                ProtoCommands.Command importCmd=ProtoCommands.Command.newBuilder()
+                    .setInput(importInput)
+                    .build();
+                MozcJNI.evalCommand(importCmd.toByteArray());
+            }
+        }catch(Throwable e){
+            MozcLog.e("Failed to import user dictionary",e);
+        }
     }
 //
 // Mozcコマンド非同期評価処理

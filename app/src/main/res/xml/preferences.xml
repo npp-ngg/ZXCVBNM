@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory app:title="ユーザ辞書 (単語1)">
+        <EditTextPreference
+            app:key="user_dict_yomi_0"
+            app:title="読み"
+            app:dialogTitle="単語1の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_0"
+            app:title="語"
+            app:dialogTitle="単語1の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語2)">
+        <EditTextPreference
+            app:key="user_dict_yomi_1"
+            app:title="読み"
+            app:dialogTitle="単語2の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_1"
+            app:title="語"
+            app:dialogTitle="単語2の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語3)">
+        <EditTextPreference
+            app:key="user_dict_yomi_2"
+            app:title="読み"
+            app:dialogTitle="単語3の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_2"
+            app:title="語"
+            app:dialogTitle="単語3の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語4)">
+        <EditTextPreference
+            app:key="user_dict_yomi_3"
+            app:title="読み"
+            app:dialogTitle="単語4の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_3"
+            app:title="語"
+            app:dialogTitle="単語4の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語5)">
+        <EditTextPreference
+            app:key="user_dict_yomi_4"
+            app:title="読み"
+            app:dialogTitle="単語5の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_4"
+            app:title="語"
+            app:dialogTitle="単語5の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語6)">
+        <EditTextPreference
+            app:key="user_dict_yomi_5"
+            app:title="読み"
+            app:dialogTitle="単語6の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_5"
+            app:title="語"
+            app:dialogTitle="単語6の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語7)">
+        <EditTextPreference
+            app:key="user_dict_yomi_6"
+            app:title="読み"
+            app:dialogTitle="単語7の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_6"
+            app:title="語"
+            app:dialogTitle="単語7の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語8)">
+        <EditTextPreference
+            app:key="user_dict_yomi_7"
+            app:title="読み"
+            app:dialogTitle="単語8の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_7"
+            app:title="語"
+            app:dialogTitle="単語8の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語9)">
+        <EditTextPreference
+            app:key="user_dict_yomi_8"
+            app:title="読み"
+            app:dialogTitle="単語9の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_8"
+            app:title="語"
+            app:dialogTitle="単語9の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="ユーザ辞書 (単語10)">
+        <EditTextPreference
+            app:key="user_dict_yomi_9"
+            app:title="読み"
+            app:dialogTitle="単語10の読みを入力"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:key="user_dict_word_9"
+            app:title="語"
+            app:dialogTitle="単語10の語を入力"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

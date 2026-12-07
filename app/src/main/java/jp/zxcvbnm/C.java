@@ -115,5 +115,9 @@ final class C{
     static class Preferences{
         static int maxPhoneWidth=720;
         static int maxKeyboardWidth=900;
+        static final int USER_DICTIONARY_COUNT=10;
+        static final String KEY_USER_DICTIONARY_YOMI_PREFIX="user_dict_yomi_";
+        static final String KEY_USER_DICTIONARY_WORD_PREFIX="user_dict_word_";
+        static final String POS_NOUN="名詞";
     }
 }
