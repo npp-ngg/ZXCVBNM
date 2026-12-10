@@ -321,17 +321,12 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         ProtoCommands.Preedit preedit=(output.hasPreedit()&&output.getPreedit().getSegmentCount()>0)?output.getPreedit():null;
         selectionTracker.onRender(deletionRange,resultText,preedit);
         int preeditStart=selectionTracker.getPreeditStartPosition();
-// 確定テキストの反映
-        if(resultText!=null&&!resultText.isEmpty()){
-            if(ic!=null){
-                ic.commitText(resultText,1);
-            }
-        }
-// 未確定テキスト (preedit) の反映
+// 未確定テキスト (preedit) の反映文字列計算
         boolean hasPreedit=false;
+        String preeditStr="";
+        int preeditLen=0;
         if(preedit!=null){
             StringBuilder sb=new StringBuilder();
-            int preeditLen=0;
             for(int i=0;i<preedit.getSegmentCount();i++){
                 ProtoCommands.Preedit.Segment seg=preedit.getSegment(i);
                 if(seg!=null&&seg.hasValue()){
@@ -340,10 +335,22 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                     preeditLen+=val.length();
                 }
             }
-            String preeditStr=sb.toString();
+            preeditStr=sb.toString();
             if(preeditLen>0){
                 hasPreedit=true;
-                if(ic!=null){
+            }
+        }
+        isComposing=hasPreedit;
+// テキスト反映およびカーソル設定のBatch処理
+        if(ic!=null){
+            ic.beginBatchEdit();
+            try{
+// 確定テキストの反映
+                if(resultText!=null&&!resultText.isEmpty()){
+                    ic.commitText(resultText,1);
+                }
+// 未確定テキスト (preedit) およびカーソルの反映
+                if(hasPreedit){
                     ic.setComposingText(preeditStr,1);
                     if(preedit.hasCursor()){
                         int cursorInPreedit=preedit.getCursor();
@@ -376,14 +383,12 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                             ic.setSelection(targetPos,targetPos);
                         }
                     }
+                }else{
+                    ic.setComposingText("",0);
+                    ic.finishComposingText();
                 }
-            }
-        }
-        isComposing=hasPreedit;
-        if(!hasPreedit){
-            if(ic!=null){
-                ic.setComposingText("",0);
-                ic.finishComposingText();
+            }finally{
+                ic.endBatchEdit();
             }
         }
 // 変換候補 (candidates) の抽出と画面表示
