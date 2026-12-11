@@ -84,7 +84,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
     private View candidatePopupView;
 //
 // Mozcセッションおよび非同期スレッド保持用フィールド
-    private long mozcSessionId=0;
+    private volatile long mozcSessionId=0;
     private final ExecutorService mozcExecutor=Executors.newSingleThreadExecutor();
     private boolean isComposing=false;
     private int lastPreeditCursor=-1;
@@ -125,16 +125,8 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         if(im!=null){
             im.registerInputDeviceListener(this,popupHandler);
         }
-// Mozc JNIライブラリの初期化処理
-        try{
-            String dataFilePath=prepareMozcDataFile();
-            File mozcDir=new File(getFilesDir(),C.Mozc.mozcChildDir);
-            String userProfileDir=mozcDir.getAbsolutePath();
-            MozcJNI.load(userProfileDir,dataFilePath);
-            createMozcSession();
-        }catch(Throwable e){
-            MozcLog.e("Failed to load MozcJNI",e);
-        }
+// Mozc初期化処理の非同期実行
+        initMozcAsync();
         Log.i(C.TAG,"Version="+getResources().getString(R.string.version_name)+
                 "(BUILD."+getResources().getInteger(R.integer.build_number)+")");
     }
@@ -202,11 +194,15 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         mozcExecutor.shutdown();
     }
 //
-// Mozcセッション非同期生成処理
-    private void createMozcSession() {
+// Mozc初期化非同期実行処理
+    private void initMozcAsync() {
         mozcExecutor.execute(new Runnable() {
             @Override public void run() {
                 try{
+                    String dataFilePath=prepareMozcDataFile();
+                    File mozcDir=new File(getFilesDir(),C.Mozc.mozcChildDir);
+                    String userProfileDir=mozcDir.getAbsolutePath();
+                    MozcJNI.load(userProfileDir,dataFilePath);
 // Mozc環境設定 (suggestions_size=10, use_emoji_conversion=true) の反映
                     ProtoConfig.Config config=ProtoConfig.Config.newBuilder()
                         .setSuggestionsSize(C.Mozc.suggestionsSize)
@@ -237,7 +233,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                         }
                     }
                 }catch(Throwable e){
-                    MozcLog.e("Failed to create Mozc session",e);
+                    MozcLog.e("Failed to initialize Mozc",e);
                 }
             }
         });
