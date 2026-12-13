@@ -4,12 +4,14 @@ import android.os.Bundle;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.PreferenceFragmentCompat;
+import com.google.android.material.color.DynamicColors;
 //
 // ユーザ辞書設定アクティビティ
 public class MainActivity extends AppCompatActivity{
 //
 // アクティビティ生成処理
     @Override protected void onCreate(Bundle savedInstanceState) {
+        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         if(savedInstanceState==null){

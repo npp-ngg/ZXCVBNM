@@ -43,9 +43,13 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.hardware.input.InputManager;
+import android.view.ContextThemeWrapper;
 import android.view.InputDevice;
+import android.view.LayoutInflater;
+import com.google.android.material.color.DynamicColors;
 //
 // メイン入力メソッドサービスモジュールクラス
 public class Zxcvbnm extends InputMethodService implements View.OnClickListener,View.OnLongClickListener,View.OnTouchListener,InputManager.InputDeviceListener {
@@ -78,6 +82,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // ビュー保持用フィールド
     private View keyboardView;
     private CandidateTextView candidateTextView;
+    private Configuration lastConfiguration;
 //
 // 候補ポップアップ保持用フィールド
     private PopupWindow candidatePopup;
@@ -121,6 +126,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // サービス作成時の初期化処理
     @Override public void onCreate() {
         super.onCreate();
+        lastConfiguration=new Configuration(getResources().getConfiguration());
         InputManager im=(InputManager)getSystemService(Context.INPUT_SERVICE);
         if(im!=null){
             im.registerInputDeviceListener(this,popupHandler);
@@ -479,9 +485,16 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         }
     }
 //
+// テーマ適用済みレイアウトインフレータ取得処理
+    private LayoutInflater getThemedLayoutInflater() {
+        Context themedContext=new ContextThemeWrapper(this,R.style.Theme_ZXCVBNM_Keyboard);
+        themedContext=DynamicColors.wrapContextIfAvailable(themedContext);
+        return LayoutInflater.from(themedContext);
+    }
+//
 // キーボードビューの生成処理
     @Override public View onCreateInputView() {
-        keyboardView=getLayoutInflater().inflate(R.layout.keyboard,null);
+        keyboardView=getThemedLayoutInflater().inflate(R.layout.keyboard,null);
         resetFloatingState();
         setupKeyListeners(keyboardView);
         updateKeyboardLayout();
@@ -669,6 +682,21 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         selectionTracker.onConfigurationChanged();
+        int diff=lastConfiguration!=null?lastConfiguration.diff(newConfig):0;
+        lastConfiguration=new Configuration(newConfig);
+        boolean themeChanged=(diff&ActivityInfo.CONFIG_UI_MODE)!=0;
+        if(themeChanged){
+            dismissCandidateWindow();
+            candidatePopup=null;
+            candidatePopupView=null;
+            candidateTextView=null;
+            dismissKeyPreview();
+            keyPreviewPopup=null;
+            keyPreviewText=null;
+            if(keyboardView!=null){
+                setInputView(onCreateInputView());
+            }
+        }
         updateKeyboardLayout();
         updateKeyboardKeys();
         updateHardwareKeyboardVisibility();
@@ -971,7 +999,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         int popupWidth=activeView!=null&&activeView.getWidth()>0?
             activeView.getWidth():parentView.getWidth();
         if(candidatePopup==null){
-            candidatePopupView=getLayoutInflater().inflate(R.layout.candidate_popup_view,null);
+            candidatePopupView=getThemedLayoutInflater().inflate(R.layout.candidate_popup_view,null);
             candidateTextView=candidatePopupView.findViewById(R.id.candidate_text);
             candidatePopup=new PopupWindow(candidatePopupView,popupWidth,candidateHeight,false);
             candidatePopup.setTouchable(true);
@@ -1898,6 +1926,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 }
                 resetFlickFlags();
                 if(wasRepeating){
+                    key.setPressed(false);
                     return true;
                 }
                 return false;
@@ -1985,7 +2014,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         }
         popupHandler.removeCallbacks(dismissPopupRunnable);
         if(keyPreviewPopup==null){
-            View popupView=getLayoutInflater().inflate(R.layout.key_popup_view,null);
+            View popupView=getThemedLayoutInflater().inflate(R.layout.key_popup_view,null);
             keyPreviewText=(TextView)popupView;
             keyPreviewPopup=new PopupWindow(popupView,ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,false);
