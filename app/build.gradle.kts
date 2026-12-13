@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "jp.zxcvbnm"
+    namespace = "myapp.zxcvbnm"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "jp.zxcvbnm"
+        applicationId = "myapp.zxcvbnm"
         minSdk = 30
         targetSdk = 37
         versionCode = 1
