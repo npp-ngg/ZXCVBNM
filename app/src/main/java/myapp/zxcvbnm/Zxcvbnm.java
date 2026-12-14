@@ -1350,7 +1350,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 通常文字キー処理
                 if(code>0){
                     String inputStr=String.valueOf((char)code);
-                    if(currentMode!=MODE_MUHENKAN&&mozcSessionId!=0){
+                    if(currentMode!=MODE_MUHENKAN&&currentMode!=MODE_JP109&&mozcSessionId!=0){
                         ProtoCommands.KeyEvent keyEvent=ProtoCommands.KeyEvent.newBuilder()
                             .setKeyString(inputStr)
                             .build();
@@ -1461,7 +1461,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 return true;
         }
 // 英数モード時の非変換中キー処理
-        if(currentMode==MODE_ALPHABET&&!isComposing){
+        if((currentMode==MODE_ALPHABET||currentMode==MODE_JP109)&&!isComposing){
             return super.onKeyDown(keyCode,event);
         }
 // Ctrlキーショートカット処理 (Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V)
@@ -1579,12 +1579,12 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         if(unicodeChar!=0&&!Character.isISOControl(unicodeChar)){
             char ch=(char)unicodeChar;
             String inputStr;
-            if(currentMode!=MODE_ALPHABET&&currentMode!=MODE_MUHENKAN){
+            if((currentMode==MODE_ALPHABET||currentMode==MODE_JP109)&&currentMode!=MODE_MUHENKAN){
                 inputStr=convertUsKeyToKana(ch);
             }else{
                 inputStr=String.valueOf(ch);
             }
-            if(currentMode!=MODE_MUHENKAN&&mozcSessionId!=0){
+            if(currentMode!=MODE_MUHENKAN&&currentMode!=MODE_JP109&&mozcSessionId!=0){
                 ProtoCommands.KeyEvent keyEvent=ProtoCommands.KeyEvent.newBuilder()
                     .setKeyString(inputStr)
                     .build();
@@ -1617,7 +1617,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
             case KeyEvent.KEYCODE_KATAKANA_HIRAGANA:
                 return true;
         }
-        if(currentMode==MODE_ALPHABET&&!isComposing){
+        if((currentMode==MODE_ALPHABET||currentMode==MODE_JP109)&&!isComposing){
             return super.onKeyUp(keyCode,event);
         }
         int unicodeChar=event.getUnicodeChar();
@@ -1737,7 +1737,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // モードに応じた左フリックキーラベル取得処理
     private String getKeyLabelLeft(KeyboardKey key) {
         if(isModeSwitchKey(key)){
-            return currentMode==MODE_JP109?"かな":"JP109";
+            return currentMode==MODE_JP109?C.Keyboard.LABEL_KANA:C.Keyboard.LABEL_JP109;
         }
         String label=null;
         if(currentMode==MODE_JAPANESE){
@@ -1761,7 +1761,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // モードに応じた右フリックキーラベル取得処理
     private String getKeyLabelRight(KeyboardKey key) {
         if(isModeSwitchKey(key)){
-            return currentMode==MODE_JP109?"かな":"JP109";
+            return currentMode==MODE_JP109?C.Keyboard.LABEL_KANA:C.Keyboard.LABEL_JP109;
         }
         return "";
     }

@@ -1066,7 +1066,7 @@
         app:btnLabelJS="aあ"
         app:btnCodeJS="-115"
         app:btnLabelJP109="aあ"
-        app:btnCodeJP109="-156"
+        app:btnCodeJP109="-116"
         app:btnLabelJP109S="aあ"
         app:btnCodeJP109S="-116"
         app:btnCodeLongTap="-155" />

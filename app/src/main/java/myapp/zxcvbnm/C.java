@@ -111,6 +111,8 @@ final class C{
             map.put('\\',"ろ");map.put('|',"ー");
             return Collections.unmodifiableMap(map);
         }
+        static final String LABEL_JP109="PC";
+        static final String LABEL_KANA="かな";
     }
     static class Preferences{
         static int maxPhoneWidth=720;
