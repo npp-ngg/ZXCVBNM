@@ -9,7 +9,7 @@ android{
         applicationId"myapp.zxcvbnm"
         minSdk 30
         versionCode 1
-        versionName '1.0'
+        versionName '1.1'
         resValue"string","version_name",versionName
         testInstrumentationRunner"androidx.test.runner.AndroidJUnitRunner"
         signingConfig signingConfigs.debug

@@ -1,6 +1,7 @@
 package myapp.zxcvbnm;
 //
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoConfig;
+import android.hardware.SensorManager;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -121,5 +122,15 @@ final class C{
         static final String KEY_USER_DICTIONARY_YOMI_PREFIX="user_dict_yomi_";
         static final String KEY_USER_DICTIONARY_WORD_PREFIX="user_dict_word_";
         static final String POS_NOUN="名詞";
+    }
+//
+// スマホ傾き制御用定数定義
+    static final class Tilt{
+        static final float TILT_THRESHOLD=3.5f;
+        static final float RETURN_THRESHOLD=1.5f;
+        static final float STILL_THRESHOLD=0.5f;
+        static final long STILL_HOLD_TIME_MS=1000L;
+        static final int SHIFT_DP=80;
+        static final int SENSOR_DELAY=SensorManager.SENSOR_DELAY_UI;
     }
 }

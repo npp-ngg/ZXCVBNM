@@ -49,10 +49,15 @@ import android.hardware.input.InputManager;
 import android.view.ContextThemeWrapper;
 import android.view.InputDevice;
 import android.view.LayoutInflater;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.view.Surface;
 import com.google.android.material.color.DynamicColors;
 //
 // メイン入力メソッドサービスモジュールクラス
-public class Zxcvbnm extends InputMethodService implements View.OnClickListener,View.OnLongClickListener,View.OnTouchListener,InputManager.InputDeviceListener {
+public class Zxcvbnm extends InputMethodService implements View.OnClickListener,View.OnLongClickListener,View.OnTouchListener,InputManager.InputDeviceListener,SensorEventListener {
 //
 // 入力モード定数定義
     public static final int MODE_JAPANESE=0;
@@ -78,6 +83,17 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
     private float dragDownRawY=0;
     private int dragInitialWindowX=0;
     private int dragInitialWindowY=0;
+//
+// スマホ傾き検知保持用フィールド
+    private SensorManager sensorManager;
+    private Sensor accelerometerSensor;
+    private boolean isTiltSensorRegistered=false;
+    private float currentShiftX=0.0f;
+    private float targetShiftX=0.0f;
+    private float baseTilt=0.0f;
+    private boolean hasBaseTilt=false;
+    private float lastRawTilt=0.0f;
+    private long stillStartTime=0L;
 //
 // ビュー保持用フィールド
     private View keyboardView;
@@ -131,6 +147,10 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         if(im!=null){
             im.registerInputDeviceListener(this,popupHandler);
         }
+        sensorManager=(SensorManager)getSystemService(Context.SENSOR_SERVICE);
+        if(sensorManager!=null){
+            accelerometerSensor=sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
 // Mozc初期化処理の非同期実行
         initMozcAsync();
         Log.i(C.TAG,"Version="+getResources().getString(R.string.version_name)+
@@ -179,6 +199,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // サービス破棄時の処理
     @Override public void onDestroy() {
         super.onDestroy();
+        unregisterTiltSensor();
         InputManager im=(InputManager)getSystemService(Context.INPUT_SERVICE);
         if(im!=null){
             im.unregisterInputDeviceListener(this);
@@ -506,6 +527,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // フローティング状態の初期化処理 (固定位置へ戻す)
     private void resetFloatingState() {
         isFloating=false;
+        registerTiltSensor();
         if(keyboardView!=null){
             keyboardView.animate().cancel();
             keyboardView.setAlpha(1.0f);
@@ -676,6 +698,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
         updateKeyboardLayout();
         updateKeyboardKeys();
         updateHardwareKeyboardVisibility();
+        registerTiltSensor();
     }
 //
 // 画面設定変更時の処理
@@ -706,6 +729,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // ウィンドウ非表示時の処理
     @Override public void onWindowHidden() {
         super.onWindowHidden();
+        unregisterTiltSensor();
         selectionTracker.onWindowHidden();
     }
 //
@@ -792,6 +816,11 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                 keys.setVisibility(visibility);
             }
         }
+        if(isConnected){
+            unregisterTiltSensor();
+        }else{
+            registerTiltSensor();
+        }
         updateCandidateWindowPosition();
     }
 //
@@ -808,6 +837,115 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 入力デバイス変更時のイベント処理
     @Override public void onInputDeviceChanged(int deviceId) {
         updateHardwareKeyboardVisibility();
+    }
+//
+// 傾きセンサー登録処理
+    private void registerTiltSensor() {
+        if(sensorManager!=null&&accelerometerSensor!=null&&!isTiltSensorRegistered){
+            if(!isHardwareKeyboardConnected()&&!isFloating){
+                sensorManager.registerListener(this,accelerometerSensor,C.Tilt.SENSOR_DELAY);
+                isTiltSensorRegistered=true;
+            }
+        }
+    }
+//
+// 傾きセンサー解除処理
+    private void unregisterTiltSensor() {
+        if(sensorManager!=null&&isTiltSensorRegistered){
+            sensorManager.unregisterListener(this);
+            isTiltSensorRegistered=false;
+        }
+        resetTiltShift();
+    }
+//
+// 傾きによるずらし状態のリセット処理
+    private void resetTiltShift() {
+        currentShiftX=0.0f;
+        targetShiftX=0.0f;
+        baseTilt=0.0f;
+        hasBaseTilt=false;
+        lastRawTilt=0.0f;
+        stillStartTime=0L;
+        if(keyboardView!=null){
+            keyboardView.setTranslationX(0.0f);
+        }
+        updateCandidateWindowPosition();
+    }
+//
+// センサー値変更時の傾き計算およびキーボード位置ずらし処理
+    @Override public void onSensorChanged(SensorEvent event) {
+        if(event==null||event.sensor==null||event.sensor.getType()!=Sensor.TYPE_ACCELEROMETER){
+            return;
+        }
+        if(keyboardView==null||isFloating){
+            return;
+        }
+        float x=event.values[0];
+        float y=event.values[1];
+        int rotation=Surface.ROTATION_0;
+        WindowManager wm=(WindowManager)getSystemService(Context.WINDOW_SERVICE);
+        if(wm!=null&&wm.getDefaultDisplay()!=null){
+            rotation=wm.getDefaultDisplay().getRotation();
+        }
+        float tiltValue=0.0f;
+        switch(rotation){
+            case Surface.ROTATION_0:
+                tiltValue=-x;
+                break;
+            case Surface.ROTATION_90:
+                tiltValue=y;
+                break;
+            case Surface.ROTATION_180:
+                tiltValue=x;
+                break;
+            case Surface.ROTATION_270:
+                tiltValue=-y;
+                break;
+        }
+        long currentTime=System.currentTimeMillis();
+        if(!hasBaseTilt){
+            baseTilt=tiltValue;
+            lastRawTilt=tiltValue;
+            stillStartTime=currentTime;
+            hasBaseTilt=true;
+        }
+// 静止判定および基準角度の更新
+        float movement=Math.abs(tiltValue-lastRawTilt);
+        if(movement<C.Tilt.STILL_THRESHOLD){
+            if(currentTime-stillStartTime>=C.Tilt.STILL_HOLD_TIME_MS){
+                baseTilt=tiltValue;
+            }
+        }else{
+            stillStartTime=currentTime;
+        }
+        lastRawTilt=tiltValue;
+// 基準値からの変化量計算によるキーボードずらし判定 (ヒステリシス制御)
+        float tiltDiff=tiltValue-baseTilt;
+        float absDiff=Math.abs(tiltDiff);
+        float density=getResources().getDisplayMetrics().density;
+        float shiftPx=C.Tilt.SHIFT_DP*density;
+        float newShiftX=currentShiftX;
+        if(currentShiftX==0.0f){
+            if(absDiff>C.Tilt.TILT_THRESHOLD){
+                newShiftX=Math.signum(tiltDiff)*shiftPx;
+            }
+        }else{
+            if(absDiff<=C.Tilt.RETURN_THRESHOLD){
+                newShiftX=0.0f;
+            }else if(absDiff>C.Tilt.TILT_THRESHOLD&&Math.signum(tiltDiff)!=Math.signum(currentShiftX)){
+                newShiftX=Math.signum(tiltDiff)*shiftPx;
+            }
+        }
+        if(newShiftX==currentShiftX){
+            return;
+        }
+        currentShiftX=newShiftX;
+        keyboardView.setTranslationX(currentShiftX);
+        updateCandidateWindowPosition();
+    }
+//
+// センサー精度変更時の処理
+    @Override public void onAccuracyChanged(Sensor sensor,int accuracy) {
     }
 //
 // 現在表示中のアクティブなキーボードレイアウトビュー取得処理
@@ -880,6 +1018,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
 // 入力ビュー終了時の処理
     @Override public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        unregisterTiltSensor();
 //        resetFloatingState();
         stopKeyRepeat();
         dismissKeyPreview();
@@ -1813,6 +1952,7 @@ public class Zxcvbnm extends InputMethodService implements View.OnClickListener,
                     if(Math.hypot(dX,dY)>10.0f){
                         if(!isFloating){
                             isFloating=true;
+                            unregisterTiltSensor();
                         }
                         setDraggingAlpha();
                     }
